@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cloudFriends, hasCloudConfig, localCommunity, localRepository } from './data/repository';
+import { cloudFriends, cloudRepository, hasCloudConfig, localCommunity, localRepository } from './data/repository';
+import type { QuestRepository } from './data/QuestRepository';
 import { periodStart, statsForRange } from './domain/analytics';
 import { useAvatar } from './ui/Avatar';
 import { CloudFriendsView } from './ui/CloudFriendsView';
@@ -26,8 +27,29 @@ import { ThemeToggle } from './ui/theme';
 import { TodayQuests } from './ui/TodayQuests';
 import { useQuestStore } from './ui/useQuestStore';
 
-const repo = localRepository;
 const LAYOUT_KEY = 'lifequest:layout';
+
+/**
+ * True while a Supabase account is signed in, undefined while that is still being checked.
+ * A signed-in account replaces any Demo Mode session, so Exit returns to the sign-in screen.
+ */
+function useCloudSignedIn(): boolean | undefined {
+  const [signedIn, setSignedIn] = useState<boolean | undefined>(cloudRepository ? undefined : false);
+  useEffect(() => {
+    if (!cloudRepository) return;
+    const cloud = cloudRepository;
+    const check = () =>
+      void cloud.getSession().then(async (s) => {
+        if (s !== null) await localRepository.signOut();
+        setSignedIn(s !== null);
+      });
+    check();
+    return cloud.subscribe((e) => {
+      if (e.type === 'session') check();
+    });
+  }, []);
+  return signedIn;
+}
 
 /** Reads ?view=today (used by notification clicks) and maps it to a tab. */
 function tabFromUrl(): AppTab | null {
@@ -53,6 +75,9 @@ function useIsWideViewport(): boolean {
 }
 
 export default function App() {
+  const cloudSignedIn = useCloudSignedIn();
+  // Signed-in accounts keep their quests in Supabase. Demo Mode keeps them on this device.
+  const repo: QuestRepository = cloudSignedIn && cloudRepository ? cloudRepository : localRepository;
   const store = useQuestStore(repo);
   const { session, profile, today, derived, actions } = store;
 
@@ -131,7 +156,7 @@ export default function App() {
     setTab('quests');
   }, []);
 
-  if (session === undefined) {
+  if (cloudSignedIn === undefined || session === undefined) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-page font-pixel text-sm text-ink">
         Loading…
@@ -140,11 +165,11 @@ export default function App() {
   }
 
   if (session === null) {
-    // Accounts power friends and the leaderboard. Quests are still saved on this device.
+    // After sign-in, useCloudSignedIn switches to the account's own quests in Supabase.
+    // New accounts start empty; the demo sample data is never copied into an account.
     const startWithAccount = async (fn: () => Promise<void>) => {
       await fn();
       playSfx('levelup');
-      await repo.startDemo();
     };
     return (
       <>
@@ -152,7 +177,7 @@ export default function App() {
           cloudAvailable={hasCloudConfig() && cloudFriends !== null}
           onDemo={async () => {
             playSfx('levelup');
-            await repo.startDemo();
+            await localRepository.startDemo();
           }}
           onSignIn={(email, password) => startWithAccount(() => cloudFriends!.signIn(email, password))}
           onSignUp={(email, password) =>
@@ -181,8 +206,8 @@ export default function App() {
 
   async function resetDemo() {
     if (window.confirm('Reset Demo Mode and reseed sample data?')) {
-      await repo.resetDemo();
-      await repo.startDemo();
+      await localRepository.resetDemo();
+      await localRepository.startDemo();
       toast('Demo data reset.');
     }
   }

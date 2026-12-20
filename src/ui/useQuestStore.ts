@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppSession, QuestRepository } from '../data/QuestRepository';
 import { bestMonthlyConsistency } from '../domain/analytics';
 import { todayIso } from '../domain/dates';
@@ -19,10 +19,15 @@ export function useQuestStore(repo: QuestRepository) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [today, setToday] = useState<IsoDate>(() => todayIso());
 
+  // Results from a repository that is no longer active are dropped.
+  const activeRepo = useRef(repo);
+  activeRepo.current = repo;
+
   const reload = useCallback(async () => {
     const s = await repo.getSession();
-    setSession(s);
+    if (activeRepo.current !== repo) return;
     if (s === null) {
+      setSession(null);
       setHabits([]);
       setRecords([]);
       setProfile(null);
@@ -33,12 +38,19 @@ export function useQuestStore(repo: QuestRepository) {
       repo.listRecords(ALL_FROM, ALL_TO),
       repo.getProfile(),
     ]);
+    if (activeRepo.current !== repo) return;
+    setSession(s);
     setHabits(h);
     setRecords(r);
     setProfile(p);
   }, [repo]);
 
   useEffect(() => {
+    // A new repository (demo <-> cloud) must not show the previous one's data, even briefly.
+    setSession(undefined);
+    setHabits([]);
+    setRecords([]);
+    setProfile(null);
     void reload();
     const unsubscribe = repo.subscribe(() => void reload());
     return unsubscribe;
