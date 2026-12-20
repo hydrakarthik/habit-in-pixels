@@ -87,13 +87,12 @@ export function demoFriendFor(code: string, demo = false): Friend {
   };
 }
 
-const DEMO_CODES = ['HIP-ARJN', 'HIP-PRYA', 'HIP-MERA', 'HIP-DEV7', 'HIP-SANA'];
-
+/** A new player has no friends until they add some. */
 function initialState(): CommunityState {
   return {
     sharing: false,
     myCode: codeFromSeed(hash(`${Date.now()}-${Math.random()}`)),
-    friends: DEMO_CODES.map((c) => demoFriendFor(c, true)),
+    friends: [],
   };
 }
 
@@ -104,7 +103,9 @@ export class LocalCommunity implements CommunityRepository {
     const raw = localStorage.getItem(COMMUNITY_KEY);
     if (raw) {
       try {
-        return JSON.parse(raw) as CommunityState;
+        const state = JSON.parse(raw) as CommunityState;
+        // Older versions added sample friends. They are dropped; friends the player added stay.
+        return { ...state, friends: state.friends.filter((f) => !f.demo) };
       } catch {
         /* fall through and reset */
       }

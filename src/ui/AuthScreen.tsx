@@ -58,7 +58,7 @@ export function AuthScreen({ cloudAvailable, onDemo, onSignIn, onSignUp }: Props
           </p>
         ) : (
           <p className="my-3 text-xs opacity-80">
-            An account lets friends find you and see your progress. Your quests are saved on this device.
+            An account saves your quests online and lets friends find you. A new account starts empty.
           </p>
         )}
 

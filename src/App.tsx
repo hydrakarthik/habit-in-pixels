@@ -9,6 +9,8 @@ import { LeaderboardView } from './ui/LeaderboardView';
 import { NotificationBannerHost } from './ui/NotificationBanner';
 import { NotificationCenter, useInbox } from './ui/NotificationCenter';
 import { useReminderScheduler } from './ui/useReminderScheduler';
+import { inbox } from './reminders/inbox';
+import { SENT_KEY } from './reminders/localSchedule';
 import { summarizeDay } from './domain/streaks';
 import { TROPHIES } from './domain/trophies';
 import { PlayerHud } from './ui/Avatar';
@@ -166,7 +168,7 @@ export default function App() {
 
   if (session === null) {
     // After sign-in, useCloudSignedIn switches to the account's own quests in Supabase.
-    // New accounts start empty; the demo sample data is never copied into an account.
+    // New accounts and new players without an account both start empty.
     const startWithAccount = async (fn: () => Promise<void>) => {
       await fn();
       playSfx('levelup');
@@ -199,16 +201,19 @@ export default function App() {
   async function exit() {
     try {
       await actions.signOut();
+      // Notification history is kept on this device. The next player must not see it.
+      inbox.clear();
+      localStorage.removeItem(SENT_KEY);
     } catch (e) {
       toast(errorText(e), 'error');
     }
   }
 
   async function resetDemo() {
-    if (window.confirm('Reset Demo Mode and reseed sample data?')) {
+    if (window.confirm('Delete all quests and progress on this device?')) {
       await localRepository.resetDemo();
       await localRepository.startDemo();
-      toast('Demo data reset.');
+      toast('Data reset.');
     }
   }
 
@@ -251,7 +256,7 @@ export default function App() {
           {desktop ? null : (
             <div className="flex flex-wrap gap-2">
               <PixelButton onClick={() => setRemindersOpen(true)}>Reminder Settings</PixelButton>
-              {session.mode === 'demo' ? <PixelButton onClick={resetDemo}>Reset Demo Data</PixelButton> : null}
+              {session.mode === 'demo' ? <PixelButton onClick={resetDemo}>Reset Data</PixelButton> : null}
               <PixelButton onClick={exit}>Exit</PixelButton>
             </div>
           )}
@@ -330,7 +335,7 @@ export default function App() {
             + Add New Quest
           </PixelButton>
           <PixelButton onClick={() => setRemindersOpen(true)}>Reminder Settings</PixelButton>
-          {session.mode === 'demo' ? <PixelButton onClick={resetDemo}>Reset Demo Data</PixelButton> : null}
+          {session.mode === 'demo' ? <PixelButton onClick={resetDemo}>Reset Data</PixelButton> : null}
         </div>
       ) : null}
     </div>

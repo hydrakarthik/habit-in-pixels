@@ -213,7 +213,7 @@ export function LeaderboardView({ store, community }: { store: QuestStore; commu
           </ul>
         ) : null}
         <p className="mt-3 text-xs opacity-70">
-          Demo Mode uses sample friends on this device. Real friends sync once Cloud Mode is connected.
+          Friends added here are kept on this device. Real friends sync once Cloud Mode is connected.
         </p>
       </PixelFrame>
     </div>

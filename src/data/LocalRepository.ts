@@ -3,7 +3,6 @@ import { isScheduled } from '../domain/schedule';
 import { levelFromTotalXp } from '../domain/progression';
 import { totalXp } from '../domain/xp';
 import { isDayClosed, toIsoDate } from '../domain/dates';
-import { buildSeed } from './seed';
 import { newId } from './id';
 import type {
   DailyRecord,
@@ -66,6 +65,22 @@ function writeJson(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+/** Quest ids written by the sample data that older versions put on the device. */
+const OLD_SAMPLE_HABIT_PREFIX = 'seed-habit-';
+
+/** Other keys that held sample content: notification history and sent-reminder markers. */
+const DEVICE_HISTORY_KEYS = [`${STORAGE_PREFIX}inbox`, `${STORAGE_PREFIX}sent-reminders`] as const;
+
+/**
+ * Older versions filled Demo Mode with 90 days of sample history. If that sample data is still on
+ * this device, it is deleted with everything built on top of it, so the player starts clean.
+ */
+function removeOldSampleData(): void {
+  const habits = readJson<Habit[]>(STORAGE_KEYS.habits, []);
+  if (!habits.some((h) => h.id.startsWith(OLD_SAMPLE_HABIT_PREFIX))) return;
+  for (const key of [...Object.values(STORAGE_KEYS), ...DEVICE_HISTORY_KEYS]) localStorage.removeItem(key);
+}
+
 function detectTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
@@ -77,16 +92,14 @@ function detectTimezone(): string {
 export class LocalRepository implements QuestRepository {
   private readonly listeners = new Set<(event: RepoEvent) => void>();
 
-  /** Starts a demo session. This is the only way to sign in to the local adapter. */
-  async startDemo(now: Date = new Date()): Promise<AppSession> {
+  constructor() {
+    removeOldSampleData();
+  }
+
+  /** Starts a session without an account. A new player starts with no quests and no progress. */
+  async startDemo(): Promise<AppSession> {
     const session: AppSession = { userId: DEMO_USER_ID, email: null, mode: 'demo' };
     writeJson(STORAGE_KEYS.session, session);
-    if (localStorage.getItem(STORAGE_KEYS.habits) === null) {
-      const seed = buildSeed(DEMO_USER_ID, toIsoDate(now), detectTimezone());
-      writeJson(STORAGE_KEYS.habits, seed.habits);
-      writeJson(STORAGE_KEYS.records, seed.records);
-      writeJson(STORAGE_KEYS.profile, seed.profile);
-    }
     this.emit({ type: 'session' });
     return session;
   }
@@ -297,7 +310,7 @@ export class LocalRepository implements QuestRepository {
     return updated;
   }
 
-  /** Clears every Demo Mode key so the next startDemo reseeds. */
+  /** Deletes every quest, record, and progress value kept on this device. */
   async resetDemo(): Promise<void> {
     for (const key of Object.values(STORAGE_KEYS)) localStorage.removeItem(key);
     this.emit({ type: 'session' });
