@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
@@ -10,7 +11,8 @@ applyTheme(readTheme());
 installClickSounds();
 
 // The service worker is built by vite-plugin-pwa only for production builds.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// The Android/iOS app (Capacitor) already ships its files in the APK, so it skips the worker.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   });
