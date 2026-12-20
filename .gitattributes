@@ -1,0 +1,2 @@
+# gradlew is a shell script; CRLF line endings break it on Linux and macOS builds.
+android/gradlew text eol=lf
